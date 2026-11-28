@@ -31,6 +31,7 @@ class _ChessScreenState extends State<ChessScreen> {
   String _bestMove = "Ожидание движка...";
   bool _engineReady = false;
   bool _isBotThinking = false;
+  int _currentDepth = 10; 
 
   @override
   void initState() {
@@ -52,48 +53,54 @@ class _ChessScreenState extends State<ChessScreen> {
       _engine!.stdin = 'isready';
       setState(() {
         _engineReady = true;
-        _bestMove = "Движок готов. Сделай ход.";
+        _bestMove = "Движок готов. Твой ход (белые).";
       });
     } catch (e) {
       setState(() => _bestMove = "Ошибка движка: $e");
     }
   }
 
+  // Функция для кнопки "Подсказка" - просто показывает лучший ход текстом
   void _askStockfish() {
     if (!_engineReady || _engine == null) return;
     final fen = _boardController.getFen();
     _engine!.stdin = 'position fen $fen';
-    _engine!.stdin = 'go depth 15';
+    _engine!.stdin = 'go depth $_currentDepth';
     setState(() => _bestMove = "Анализ...");
   }
 
-  void _askBotToMove() {
-    if (!_engineReady || _engine == null) return;
+  // Запуск бота (только если сейчас ход черных)
+  void _triggerBot() {
+    if (!_engineReady || _engine == null || _isBotThinking) return;
+    
+    // Проверяем, чей ход. Если белых (твой) - бот не ходит.
+    if (_boardController.game.turn == chess.Color.WHITE) return;
+
     setState(() {
       _isBotThinking = true;
       _bestMove = "Бот думает...";
     });
     
     Future.delayed(const Duration(seconds: 1), () {
+      if (!mounted) return;
       final fen = _boardController.getFen();
       _engine!.stdin = 'position fen $fen';
-      _engine!.stdin = 'go depth 10';
+      _engine!.stdin = 'go depth $_currentDepth';
     });
   }
 
-  // ВОТ ТА САМАЯ ИСПРАВЛЕННАЯ ФУНКЦИЯ
   void _makeBotMove(String line) {
     final parts = line.split(' ');
     if (parts.length > 1 && parts[1] != '(none)') {
-      final moveStr = parts[1]; // Например, e2e4
-      final from = moveStr.substring(0, 2);
-      final to = moveStr.substring(2, 4);
+      final moveStr = parts[1]; 
+      final from = moveStr.substring(0, 2); 
+      final to = moveStr.substring(2, 4);   
       
       setState(() {
         try {
-          // Передаем словарь, как требует библиотека
           _boardController.game.move({'from': from, 'to': to});
           _boardController.loadFen(_boardController.game.fen);
+          _bestMove = "Бот сыграл: $moveStr. Твой ход.";
         } catch (e) {
           _bestMove = "Ошибка хода: $e";
         }
@@ -112,7 +119,11 @@ class _ChessScreenState extends State<ChessScreen> {
             child: ChessBoard(
               controller: _boardController,
               boardColor: BoardColor.brown,
-              onMove: () => setState(() {}),
+              onMove: () {
+                setState(() {}); 
+                // Как только ты сделал ход, вызываем бота
+                _triggerBot();
+              },
             ),
           ),
           Padding(
@@ -127,8 +138,36 @@ class _ChessScreenState extends State<ChessScreen> {
                       child: const Text('Подсказка'),
                     ),
                     ElevatedButton(
-                      onPressed: _engineReady && !_isBotThinking ? _askBotToMove : null,
+                      // Кнопка теперь работает только если ход черных
+                      onPressed: (_engineReady && !_isBotThinking && _boardController.game.turn == chess.Color.BLACK) 
+                          ? _triggerBot 
+                          : null,
                       child: const Text('Ход Бота'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text("Уровень: "),
+                    DropdownButton<int>(
+                      value: _currentDepth,
+                      dropdownColor: Colors.grey[900],
+                      onChanged: (int? newValue) {
+                        if (newValue != null) {
+                          setState(() {
+                            _currentDepth = newValue;
+                          });
+                        }
+                      },
+                      items: List.generate(15, (index) {
+                        int level = index + 1;
+                        return DropdownMenuItem<int>(
+                          value: level,
+                          child: Text("$level"),
+                        );
+                      }),
                     ),
                   ],
                 ),
