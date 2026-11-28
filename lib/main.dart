@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:multistockfish/multistockfish.dart';
 import 'package:flutter_chess_board/flutter_chess_board.dart';
+import 'package:flutter_tts/flutter_tts.dart'; // Подключаем озвучку
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -42,10 +43,22 @@ class _ChessScreenState extends State<ChessScreen> {
   String? _userArrowFrom;
   String? _userArrowTo;
 
+  // Переменная для озвучки
+  final FlutterTts _flutterTts = FlutterTts();
+
   @override
   void initState() {
     super.initState();
+    _initTts(); // Инициализируем голос
     _initEngine();
+  }
+
+  // Настройка голоса (русский язык)
+  Future<void> _initTts() async {
+    await _flutterTts.setLanguage("ru-RU");
+    await _flutterTts.setSpeechRate(0.5); // Скорость речи
+    await _flutterTts.setVolume(1.0);
+    await _flutterTts.setPitch(1.0);
   }
 
   Future<void> _initEngine() async {
@@ -63,6 +76,7 @@ class _ChessScreenState extends State<ChessScreen> {
       setState(() {
         _engineReady = true;
         _bestMove = "Движок готов. Твой ход (белые).";
+        _flutterTts.speak("Движок готов. Твой ход.");
       });
     } catch (e) {
       setState(() => _bestMove = "Ошибка движка: $e");
@@ -90,6 +104,8 @@ class _ChessScreenState extends State<ChessScreen> {
       _bestMove = "Бот думает...";
     });
     
+    _flutterTts.speak("Бот думает"); // Бот говорит, что думает
+
     Future.delayed(const Duration(seconds: 1), () {
       if (!mounted) return;
       final fen = _boardController.getFen();
@@ -112,6 +128,10 @@ class _ChessScreenState extends State<ChessScreen> {
           _boardController.game.move({'from': from, 'to': to});
           _boardController.loadFen(_boardController.game.fen);
           _bestMove = "Бот сыграл: $moveStr. Твой ход.";
+          
+          // Бот озвучивает свой ход
+          _flutterTts.speak("Бот сыграл $from $to. Твой ход.");
+          
         } catch (e) {
           _bestMove = "Ошибка хода: $e";
         }
@@ -173,11 +193,10 @@ class _ChessScreenState extends State<ChessScreen> {
       ),
       body: Column(
         children: [
-          // ИСПОЛЬЗУЕМ ASPECT RATIO, ЧТОБЫ ДОСКА БЫЛА КВАДРАТНОЙ
           Expanded(
             child: Center(
               child: AspectRatio(
-                aspectRatio: 1, // Квадратная доска
+                aspectRatio: 1,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return GestureDetector(
@@ -307,6 +326,7 @@ class _ChessScreenState extends State<ChessScreen> {
   @override
   void dispose() {
     _engine?.dispose();
+    _flutterTts.stop();
     super.dispose();
   }
 }
@@ -327,14 +347,13 @@ class ArrowPainter extends CustomPainter {
       if (square.isEmpty) return Offset.zero;
       int file = square.codeUnitAt(0) - 97; 
       int rank = 8 - int.parse(square[1]);   
-      // Центр клетки
       return Offset((file + 0.5) * squareSize, (rank + 0.5) * squareSize);
     }
 
     void drawArrow(Offset start, Offset end, ui.Color color) {
       final paintLine = Paint()
         ..color = color 
-        ..strokeWidth = squareSize * 0.15 // Чуть тоньше
+        ..strokeWidth = squareSize * 0.15 
         ..strokeCap = StrokeCap.round;
 
       final paintHead = Paint()
@@ -344,7 +363,7 @@ class ArrowPainter extends CustomPainter {
       canvas.drawLine(start, end, paintLine);
 
       final angle = math.atan2(end.dy - start.dy, end.dx - start.dx);
-      final headSize = squareSize * 0.3; // Размер наконечника
+      final headSize = squareSize * 0.3; 
       
       final path = Path();
       path.moveTo(end.dx, end.dy);
