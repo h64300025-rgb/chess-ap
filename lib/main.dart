@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:multistockfish/multistockfish.dart';
 import 'package:flutter_chess_board/flutter_chess_board.dart';
 import 'dart:math' as math;
+import 'dart:ui' as ui; // Импортируем ui для явного указания цвета
 
 void main() => runApp(const MyApp());
 
@@ -143,7 +144,6 @@ class _ChessScreenState extends State<ChessScreen> {
     });
   }
 
-  // Перевод координат пикселей в шахматную клетку (например 'e4')
   String _getSquareFromPos(Offset pos, double boardWidth) {
     final double squareSize = boardWidth / 8;
     int file = (pos.dx / squareSize).floor();
@@ -185,9 +185,8 @@ class _ChessScreenState extends State<ChessScreen> {
                   onPanUpdate: _handlePanUpdate,
                   child: Stack(
                     children: [
-                      // Доска
                       AbsorbPointer(
-                        absorbing: _isDrawingMode, // Отключаем клики по доске в режиме рисования
+                        absorbing: _isDrawingMode,
                         child: ChessBoard(
                           controller: _boardController,
                           boardColor: BoardColor.brown,
@@ -202,7 +201,6 @@ class _ChessScreenState extends State<ChessScreen> {
                           },
                         ),
                       ),
-                      // Слой стрелок
                       IgnorePointer(
                         child: CustomPaint(
                           size: Size.infinite,
@@ -314,7 +312,7 @@ class _ChessScreenState extends State<ChessScreen> {
   }
 }
 
-// Класс для отрисовки стрелок (движка и пользователя)
+// Класс для отрисовки стрелок
 class ArrowPainter extends CustomPainter {
   final String? engineFrom;
   final String? engineTo;
@@ -334,9 +332,10 @@ class ArrowPainter extends CustomPainter {
       return Offset((file + 0.5) * squareSize, (rank + 0.5) * squareSize);
     }
 
-    void drawArrow(Offset start, Offset end, Color color) {
+    // Явно используем ui.Color, чтобы компилятор не путался
+    void drawArrow(Offset start, Offset end, ui.Color color) {
       final paintLine = Paint()
-        ..color = color
+        ..color = color 
         ..strokeWidth = squareSize * 0.2
         ..strokeCap = StrokeCap.round;
 
@@ -363,7 +362,7 @@ class ArrowPainter extends CustomPainter {
       drawArrow(getCoords(engineFrom!), getCoords(engineTo!), Colors.green.withOpacity(0.6));
     }
 
-    // Рисуем стрелку пользователя (красная/оранжевая)
+    // Рисуем стрелку пользователя (оранжевая)
     if (userFrom != null && userTo != null && userTo!.isNotEmpty) {
       drawArrow(getCoords(userFrom!), getCoords(userTo!), Colors.orange.withOpacity(0.8));
     }
