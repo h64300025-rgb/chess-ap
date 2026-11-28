@@ -34,9 +34,14 @@ class _ChessScreenState extends State<ChessScreen> {
   bool _isBotThinking = false;
   int _currentDepth = 10; 
 
-  // Переменные для стрелки
-  String? _arrowFrom;
-  String? _arrowTo;
+  // Переменные для стрелок
+  String? _engineArrowFrom;
+  String? _engineArrowTo;
+  
+  // Переменные для рисования пальцем
+  bool _isDrawingMode = false;
+  String? _userArrowFrom;
+  String? _userArrowTo;
 
   @override
   void initState() {
@@ -72,8 +77,8 @@ class _ChessScreenState extends State<ChessScreen> {
     _engine!.stdin = 'go depth $_currentDepth';
     setState(() {
       _bestMove = "Анализ...";
-      _arrowFrom = null; // Сбрасываем старую стрелку
-      _arrowTo = null;
+      _engineArrowFrom = null;
+      _engineArrowTo = null;
     });
   }
 
@@ -103,10 +108,8 @@ class _ChessScreenState extends State<ChessScreen> {
       
       setState(() {
         try {
-          // Показываем стрелку хода бота (потом можно скрыть)
-          _arrowFrom = from;
-          _arrowTo = to;
-
+          _engineArrowFrom = from;
+          _engineArrowTo = to;
           _boardController.game.move({'from': from, 'to': to});
           _boardController.loadFen(_boardController.game.fen);
           _bestMove = "Бот сыграл: $moveStr. Твой ход.";
@@ -118,102 +121,103 @@ class _ChessScreenState extends State<ChessScreen> {
     }
   }
 
-  void _undoMove() {
-    if (_boardController.game.history.isNotEmpty) {
-      setState(() {
-        _boardController.game.undo();
-        _boardController.loadFen(_boardController.game.fen);
-        _bestMove = "Ход отменен.";
-        _arrowFrom = null;
-        _arrowTo = null;
-      });
-    }
-  }
-
-  void _resetBoard() {
+  // Логика рисования пальцем
+  void _handlePanStart(DragStartDetails details) {
+    if (!_isDrawingMode) return;
+    final RenderBox box = context.findRenderObject() as RenderBox;
+    final localPos = box.globalToLocal(details.globalPosition);
+    final square = _getSquareFromPos(localPos, box.size.width);
     setState(() {
-      _boardController.game.reset();
-      _boardController.loadFen(_boardController.game.fen);
-      _bestMove = "Доска сброшена.";
-      _isBotThinking = false;
-      _arrowFrom = null;
-      _arrowTo = null;
+      _userArrowFrom = square;
+      _userArrowTo = null;
     });
   }
 
-  // Функция для рисования стрелки поверх доски
-  void _drawArrow(Canvas canvas, Size size) {
-    if (_arrowFrom == null || _arrowTo == null) return;
+  void _handlePanUpdate(DragUpdateDetails details) {
+    if (!_isDrawingMode || _userArrowFrom == null) return;
+    final RenderBox box = context.findRenderObject() as RenderBox;
+    final localPos = box.globalToLocal(details.globalPosition);
+    final square = _getSquareFromPos(localPos, box.size.width);
+    setState(() {
+      _userArrowTo = square;
+    });
+  }
 
-    final double squareSize = size.width / 8;
-    
-    // Преобразуем координаты (например 'e2') в координаты на экране
-    Offset getCoords(String square) {
-      int file = square.codeUnitAt(0) - 97; // 'a' = 0, 'b' = 1...
-      int rank = 8 - int.parse(square[1]);   // '8' = 0, '1' = 7...
-      return Offset((file + 0.5) * squareSize, (rank + 0.5) * squareSize);
-    }
-
-    final from = getCoords(_arrowFrom!);
-    final to = getCoords(_arrowTo!);
-
-    final paintLine = Paint()
-      ..color = Colors.green.withOpacity(0.7)
-      ..strokeWidth = squareSize * 0.15
-      ..strokeCap = StrokeCap.round;
-
-    final paintHead = Paint()
-      ..color = Colors.green.withOpacity(0.7)
-      ..style = PaintingStyle.fill;
-
-    // Рисуем линию
-    canvas.drawLine(from, to, paintLine);
-
-    // Рисуем наконечник
-    final angle = math.atan2(to.dy - from.dy, to.dx - from.dx);
-    final headSize = squareSize * 0.3;
-    
-    final path = Path();
-    path.moveTo(to.dx, to.dy);
-    path.lineTo(to.dx - headSize * math.cos(angle - math.pi / 6), to.dy - headSize * math.sin(angle - math.pi / 6));
-    path.lineTo(to.dx - headSize * math.cos(angle + math.pi / 6), to.dy - headSize * math.sin(angle + math.pi / 6));
-    path.close();
-
-    canvas.drawPath(path, paintHead);
+  // Перевод координат пикселей в шахматную клетку (например 'e4')
+  String _getSquareFromPos(Offset pos, double boardWidth) {
+    final double squareSize = boardWidth / 8;
+    int file = (pos.dx / squareSize).floor();
+    int rank = (pos.dy / squareSize).floor();
+    if (file < 0 || file > 7 || rank < 0 || rank > 7) return "";
+    String files = "abcdefgh";
+    return "${files[file]}${8 - rank}";
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Stockfish 19 Бот')),
+      appBar: AppBar(
+        title: const Text('Stockfish 19 Бот'),
+        actions: [
+          IconButton(
+            icon: Icon(_isDrawingMode ? Icons.edit : Icons.touch_app),
+            onPressed: () {
+              setState(() {
+                _isDrawingMode = !_isDrawingMode;
+                _userArrowFrom = null;
+                _userArrowTo = null;
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(_isDrawingMode ? 'Режим рисования ВКЛ' : 'Режим игры ВКЛ')),
+              );
+            },
+            tooltip: 'Режим рисования',
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(
-            child: Stack(
-              children: [
-                // Сама доска
-                ChessBoard(
-                  controller: _boardController,
-                  boardColor: BoardColor.brown,
-                  onMove: () {
-                    setState(() {
-                      _arrowFrom = null; // Убираем старую стрелку при новом ходе
-                      _arrowTo = null;
-                    }); 
-                    _triggerBot();
-                  },
-                ),
-                // Слой для стрелки (не мешает нажатиям)
-                IgnorePointer(
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: ArrowPainter(
-                      from: _arrowFrom,
-                      to: _arrowTo,
-                    ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return GestureDetector(
+                  onPanStart: _handlePanStart,
+                  onPanUpdate: _handlePanUpdate,
+                  child: Stack(
+                    children: [
+                      // Доска
+                      AbsorbPointer(
+                        absorbing: _isDrawingMode, // Отключаем клики по доске в режиме рисования
+                        child: ChessBoard(
+                          controller: _boardController,
+                          boardColor: BoardColor.brown,
+                          onMove: () {
+                            setState(() {
+                              _engineArrowFrom = null;
+                              _engineArrowTo = null;
+                              _userArrowFrom = null;
+                              _userArrowTo = null;
+                            }); 
+                            _triggerBot();
+                          },
+                        ),
+                      ),
+                      // Слой стрелок
+                      IgnorePointer(
+                        child: CustomPaint(
+                          size: Size.infinite,
+                          painter: ArrowPainter(
+                            engineFrom: _engineArrowFrom,
+                            engineTo: _engineArrowTo,
+                            userFrom: _userArrowFrom,
+                            userTo: _userArrowTo,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                );
+              }
             ),
           ),
           Padding(
@@ -225,12 +229,32 @@ class _ChessScreenState extends State<ChessScreen> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.undo, color: Colors.white),
-                      onPressed: _undoMove,
+                      onPressed: () {
+                        if (_boardController.game.history.isNotEmpty) {
+                          setState(() {
+                            _boardController.game.undo();
+                            _boardController.loadFen(_boardController.game.fen);
+                            _engineArrowFrom = null;
+                            _engineArrowTo = null;
+                          });
+                        }
+                      },
                       tooltip: 'Отменить ход',
                     ),
                     IconButton(
                       icon: const Icon(Icons.refresh, color: Colors.white),
-                      onPressed: _resetBoard,
+                      onPressed: () {
+                        setState(() {
+                          _boardController.game.reset();
+                          _boardController.loadFen(_boardController.game.fen);
+                          _bestMove = "Доска сброшена.";
+                          _isBotThinking = false;
+                          _engineArrowFrom = null;
+                          _engineArrowTo = null;
+                          _userArrowFrom = null;
+                          _userArrowTo = null;
+                        });
+                      },
                       tooltip: 'Начать заново',
                     ),
                     ElevatedButton(
@@ -270,7 +294,6 @@ class _ChessScreenState extends State<ChessScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
                 Text(
                   _bestMove,
                   style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
@@ -291,53 +314,66 @@ class _ChessScreenState extends State<ChessScreen> {
   }
 }
 
-// Класс для отрисовки стрелки
+// Класс для отрисовки стрелок (движка и пользователя)
 class ArrowPainter extends CustomPainter {
-  final String? from;
-  final String? to;
+  final String? engineFrom;
+  final String? engineTo;
+  final String? userFrom;
+  final String? userTo;
 
-  ArrowPainter({this.from, this.to});
+  ArrowPainter({this.engineFrom, this.engineTo, this.userFrom, this.userTo});
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (from == null || to == null) return;
-
     final double squareSize = size.width / 8;
     
     Offset getCoords(String square) {
+      if (square.isEmpty) return Offset.zero;
       int file = square.codeUnitAt(0) - 97; 
       int rank = 8 - int.parse(square[1]);   
       return Offset((file + 0.5) * squareSize, (rank + 0.5) * squareSize);
     }
 
-    final start = getCoords(from!);
-    final end = getCoords(to!);
+    void drawArrow(Offset start, Offset end, Color color) {
+      final paintLine = Paint()
+        ..color = color
+        ..strokeWidth = squareSize * 0.2
+        ..strokeCap = StrokeCap.round;
 
-    final paintLine = Paint()
-      ..color = Colors.green.withOpacity(0.6)
-      ..strokeWidth = squareSize * 0.2
-      ..strokeCap = StrokeCap.round;
+      final paintHead = Paint()
+        ..color = color
+        ..style = PaintingStyle.fill;
 
-    final paintHead = Paint()
-      ..color = Colors.green.withOpacity(0.6)
-      ..style = PaintingStyle.fill;
+      canvas.drawLine(start, end, paintLine);
 
-    canvas.drawLine(start, end, paintLine);
+      final angle = math.atan2(end.dy - start.dy, end.dx - start.dx);
+      final headSize = squareSize * 0.35;
+      
+      final path = Path();
+      path.moveTo(end.dx, end.dy);
+      path.lineTo(end.dx - headSize * math.cos(angle - math.pi / 6), end.dy - headSize * math.sin(angle - math.pi / 6));
+      path.lineTo(end.dx - headSize * math.cos(angle + math.pi / 6), end.dy - headSize * math.sin(angle + math.pi / 6));
+      path.close();
 
-    final angle = math.atan2(end.dy - start.dy, end.dx - start.dx);
-    final headSize = squareSize * 0.35;
-    
-    final path = Path();
-    path.moveTo(end.dx, end.dy);
-    path.lineTo(end.dx - headSize * math.cos(angle - math.pi / 6), end.dy - headSize * math.sin(angle - math.pi / 6));
-    path.lineTo(end.dx - headSize * math.cos(angle + math.pi / 6), end.dy - headSize * math.sin(angle + math.pi / 6));
-    path.close();
+      canvas.drawPath(path, paintHead);
+    }
 
-    canvas.drawPath(path, paintHead);
+    // Рисуем стрелку движка (зеленая)
+    if (engineFrom != null && engineTo != null) {
+      drawArrow(getCoords(engineFrom!), getCoords(engineTo!), Colors.green.withOpacity(0.6));
+    }
+
+    // Рисуем стрелку пользователя (красная/оранжевая)
+    if (userFrom != null && userTo != null && userTo!.isNotEmpty) {
+      drawArrow(getCoords(userFrom!), getCoords(userTo!), Colors.orange.withOpacity(0.8));
+    }
   }
 
   @override
   bool shouldRepaint(covariant ArrowPainter oldDelegate) {
-    return oldDelegate.from != from || oldDelegate.to != to;
+    return oldDelegate.engineFrom != engineFrom || 
+           oldDelegate.engineTo != engineTo ||
+           oldDelegate.userFrom != userFrom ||
+           oldDelegate.userTo != userTo;
   }
 }
