@@ -11,7 +11,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Шахматы + Stockfish 19',
       theme: ThemeData(
-        useMaterial3: false, // Держим эту настройку для стабильности
+        useMaterial3: false, 
         brightness: Brightness.dark,
       ),
       home: const ChessScreen(),
@@ -44,7 +44,6 @@ class _ChessScreenState extends State<ChessScreen> {
       _engine!.stdout.listen((line) {
         if (line.startsWith("bestmove")) {
           setState(() => _bestMove = line);
-          // Если мы нажали кнопку "Ход Бота", двигаем фигуру
           if (_isBotThinking) {
             _makeBotMove(line);
           }
@@ -75,7 +74,6 @@ class _ChessScreenState extends State<ChessScreen> {
       _bestMove = "Бот думает...";
     });
     
-    // Небольшая задержка, чтобы бот не ходил мгновенно
     Future.delayed(const Duration(seconds: 1), () {
       final fen = _boardController.getFen();
       _engine!.stdin = 'position fen $fen';
@@ -83,16 +81,22 @@ class _ChessScreenState extends State<ChessScreen> {
     });
   }
 
+  // ВОТ ТА САМАЯ ИСПРАВЛЕННАЯ ФУНКЦИЯ
   void _makeBotMove(String line) {
     final parts = line.split(' ');
     if (parts.length > 1 && parts[1] != '(none)') {
       final moveStr = parts[1]; // Например, e2e4
-      final from = moveStr.substring(0, 2); // e2
-      final to = moveStr.substring(2, 4);   // e4
+      final from = moveStr.substring(0, 2);
+      final to = moveStr.substring(2, 4);
       
       setState(() {
-        // Заставляем доску сделать этот ход
-        _boardController.makeMove(from, to);
+        try {
+          // Передаем словарь, как требует библиотека
+          _boardController.game.move({'from': from, 'to': to});
+          _boardController.loadFen(_boardController.game.fen);
+        } catch (e) {
+          _bestMove = "Ошибка хода: $e";
+        }
         _isBotThinking = false;
       });
     }
