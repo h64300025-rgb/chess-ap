@@ -1,0 +1,17 @@
+name: chess_app
+description: Chess with Stockfish 19
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  multistockfish:
+  flutter_chess_board:
+  chess:
+
+flutter:
+  uses-material-design: true
