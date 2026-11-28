@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:chess_board/chess_board.dart';
 import 'package:multistockfish/multistockfish.dart';
-import 'package:chess/chess.dart' as chess;
+import 'package:flutter_chess_board/flutter_chess_board.dart';
 
 void main() => runApp(const MyApp());
 
@@ -10,8 +9,11 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Chess Analyzer',
-      theme: ThemeData.dark(useMaterial3: false), // Отключаем баги Material 3
+      title: 'Шахматы + Stockfish 19',
+      theme: ThemeData(
+        useMaterial3: false, // Отключаем новый дизайн, чтобы не было ошибок
+        brightness: Brightness.dark,
+      ),
       home: const ChessScreen(),
     );
   }
@@ -25,10 +27,9 @@ class ChessScreen extends StatefulWidget {
 
 class _ChessScreenState extends State<ChessScreen> {
   Stockfish? _engine;
-  final BoardController _boardController = BoardController();
+  final ChessBoardController _boardController = ChessBoardController();
   String _bestMove = "Ожидание движка...";
   bool _engineReady = false;
-  bool _botThinking = false;
 
   @override
   void initState() {
@@ -42,15 +43,12 @@ class _ChessScreenState extends State<ChessScreen> {
       _engine!.stdout.listen((line) {
         if (line.startsWith("bestmove")) {
           setState(() => _bestMove = line);
-          if (_botThinking) {
-            _makeBotMove(line);
-          }
         }
       });
       _engine!.stdin = 'isready';
       setState(() {
         _engineReady = true;
-        _bestMove = "Движок готов.";
+        _bestMove = "Движок готов. Сделай ход.";
       });
     } catch (e) {
       setState(() => _bestMove = "Ошибка движка: $e");
@@ -59,86 +57,38 @@ class _ChessScreenState extends State<ChessScreen> {
 
   void _askStockfish() {
     if (!_engineReady || _engine == null) return;
-    final fen = _boardController.game.fen;
+    final fen = _boardController.getFen();
     _engine!.stdin = 'position fen $fen';
-    _engine!.stdin = 'go depth 10';
+    _engine!.stdin = 'go depth 15';
     setState(() => _bestMove = "Анализ...");
-  }
-
-  void _playAgainstBot() async {
-    if (!_engineReady || _engine == null) return;
-    setState(() {
-      _botThinking = true;
-      _bestMove = "Бот думает...";
-    });
-    
-    // Небольшая задержка, чтобы бот не ходил мгновенно
-    await Future.delayed(const Duration(seconds: 1));
-    
-    final fen = _boardController.game.fen;
-    _engine!.stdin = 'position fen $fen';
-    _engine!.stdin = 'go depth 10';
-  }
-
-  void _makeBotMove(String line) {
-    // Парсим строку "bestmove e2e4" и делаем ход
-    final parts = line.split(' ');
-    if (parts.length > 1 && parts[1] != '(none)') {
-      final moveStr = parts[1];
-      final from = moveStr.substring(0, 2);
-      final to = moveStr.substring(2, 4);
-      
-      setState(() {
-        _boardController.makeMove(from, to);
-        _botThinking = false;
-      });
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Stockfish 19 Бот')),
+      appBar: AppBar(title: const Text('Stockfish 19')),
       body: Column(
         children: [
           Expanded(
-            child: ChessBoardWidget(
+            child: ChessBoard(
               controller: _boardController,
-              onMove: () {
-                setState(() {});
-                // Если играем с ботом, он отвечает
-                if (_botThinking == false && _engineReady) {
-                  _playAgainstBot();
-                }
-              },
+              boardColor: BoardColor.brown,
+              onMove: () => setState(() {}),
             ),
           ),
-          Container(
+          Padding(
             padding: const EdgeInsets.all(12),
-            color: const Color(0xFF2C2C2C),
             child: Column(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    ElevatedButton(
-                      onPressed: () {
-                        setState(() {
-                          _boardController.reset();
-                        });
-                      },
-                      child: const Text('Сброс'),
-                    ),
-                    ElevatedButton(
-                      onPressed: _engineReady ? _askStockfish : null,
-                      child: const Text('Подсказка'),
-                    ),
-                  ],
+                ElevatedButton(
+                  onPressed: _engineReady ? _askStockfish : null,
+                  child: Text(_engineReady ? 'Ход Stockfish' : 'Загрузка...'),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   _bestMove,
-                  style: const TextStyle(color: Colors.greenAccent, fontFamily: 'monospace'),
+                  style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                  textAlign: TextAlign.center,
                 ),
               ],
             ),
