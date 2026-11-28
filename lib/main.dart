@@ -10,7 +10,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Chess Analyzer',
-      theme: ThemeData.dark().copyWith(
+      theme: ThemeData(
+        brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF1E1E1E),
         appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF2C2C2C)),
       ),
@@ -67,7 +68,7 @@ class _ChessScreenState extends State<ChessScreen> {
     if (_boardController.game.history.isNotEmpty) {
       setState(() {
         _boardController.game.undo();
-        _boardController.board = _boardController.game.board;
+        _boardController.loadFen(_boardController.game.fen);
       });
     }
   }
@@ -75,7 +76,7 @@ class _ChessScreenState extends State<ChessScreen> {
   void _resetBoard() {
     setState(() {
       _boardController.game.reset();
-      _boardController.board = _boardController.game.board;
+      _boardController.loadFen(_boardController.game.fen);
     });
   }
 
