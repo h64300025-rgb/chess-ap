@@ -11,8 +11,10 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Chess Analyzer',
       theme: ThemeData(
+        useMaterial3: false, // ОТКЛЮЧАЕМ НОВЫЙ ДИЗАЙН, ЧТОБЫ НЕ БЫЛО ОШИБОК
         brightness: Brightness.dark,
         scaffoldBackgroundColor: Color(0xFF1E1E1E),
+        appBarTheme: AppBarTheme(backgroundColor: Color(0xFF2C2C2C)),
       ),
       home: const ChessScreen(),
     );
