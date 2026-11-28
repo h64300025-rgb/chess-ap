@@ -11,7 +11,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Шахматы + Stockfish 19',
       theme: ThemeData(
-        useMaterial3: false, // Отключаем новый дизайн, чтобы не было ошибок
+        useMaterial3: false, // Держим эту настройку для стабильности
         brightness: Brightness.dark,
       ),
       home: const ChessScreen(),
@@ -30,6 +30,7 @@ class _ChessScreenState extends State<ChessScreen> {
   final ChessBoardController _boardController = ChessBoardController();
   String _bestMove = "Ожидание движка...";
   bool _engineReady = false;
+  bool _isBotThinking = false;
 
   @override
   void initState() {
@@ -43,6 +44,10 @@ class _ChessScreenState extends State<ChessScreen> {
       _engine!.stdout.listen((line) {
         if (line.startsWith("bestmove")) {
           setState(() => _bestMove = line);
+          // Если мы нажали кнопку "Ход Бота", двигаем фигуру
+          if (_isBotThinking) {
+            _makeBotMove(line);
+          }
         }
       });
       _engine!.stdin = 'isready';
@@ -63,10 +68,40 @@ class _ChessScreenState extends State<ChessScreen> {
     setState(() => _bestMove = "Анализ...");
   }
 
+  void _askBotToMove() {
+    if (!_engineReady || _engine == null) return;
+    setState(() {
+      _isBotThinking = true;
+      _bestMove = "Бот думает...";
+    });
+    
+    // Небольшая задержка, чтобы бот не ходил мгновенно
+    Future.delayed(const Duration(seconds: 1), () {
+      final fen = _boardController.getFen();
+      _engine!.stdin = 'position fen $fen';
+      _engine!.stdin = 'go depth 10';
+    });
+  }
+
+  void _makeBotMove(String line) {
+    final parts = line.split(' ');
+    if (parts.length > 1 && parts[1] != '(none)') {
+      final moveStr = parts[1]; // Например, e2e4
+      final from = moveStr.substring(0, 2); // e2
+      final to = moveStr.substring(2, 4);   // e4
+      
+      setState(() {
+        // Заставляем доску сделать этот ход
+        _boardController.makeMove(from, to);
+        _isBotThinking = false;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Stockfish 19')),
+      appBar: AppBar(title: const Text('Stockfish 19 Бот')),
       body: Column(
         children: [
           Expanded(
@@ -80,9 +115,18 @@ class _ChessScreenState extends State<ChessScreen> {
             padding: const EdgeInsets.all(12),
             child: Column(
               children: [
-                ElevatedButton(
-                  onPressed: _engineReady ? _askStockfish : null,
-                  child: Text(_engineReady ? 'Ход Stockfish' : 'Загрузка...'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    ElevatedButton(
+                      onPressed: _engineReady ? _askStockfish : null,
+                      child: const Text('Подсказка'),
+                    ),
+                    ElevatedButton(
+                      onPressed: _engineReady && !_isBotThinking ? _askBotToMove : null,
+                      child: const Text('Ход Бота'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 Text(
