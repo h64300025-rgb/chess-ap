@@ -60,7 +60,6 @@ class _ChessScreenState extends State<ChessScreen> {
     }
   }
 
-  // Функция для кнопки "Подсказка" - просто показывает лучший ход текстом
   void _askStockfish() {
     if (!_engineReady || _engine == null) return;
     final fen = _boardController.getFen();
@@ -69,12 +68,11 @@ class _ChessScreenState extends State<ChessScreen> {
     setState(() => _bestMove = "Анализ...");
   }
 
-  // Запуск бота (только если сейчас ход черных)
   void _triggerBot() {
     if (!_engineReady || _engine == null || _isBotThinking) return;
     
-    // Проверяем, чей ход. Если белых (твой) - бот не ходит.
-    if (_boardController.game.turn == chess.Color.WHITE) return;
+    // ИСПРАВЛЕНА ОШИБКА С ЦВЕТОМ
+    if (_boardController.game.turn.toString() == "Color.WHITE") return;
 
     setState(() {
       _isBotThinking = true;
@@ -121,7 +119,6 @@ class _ChessScreenState extends State<ChessScreen> {
               boardColor: BoardColor.brown,
               onMove: () {
                 setState(() {}); 
-                // Как только ты сделал ход, вызываем бота
                 _triggerBot();
               },
             ),
@@ -138,8 +135,8 @@ class _ChessScreenState extends State<ChessScreen> {
                       child: const Text('Подсказка'),
                     ),
                     ElevatedButton(
-                      // Кнопка теперь работает только если ход черных
-                      onPressed: (_engineReady && !_isBotThinking && _boardController.game.turn == chess.Color.BLACK) 
+                      // ИСПРАВЛЕНА ОШИБКА С ЦВЕТОМ ЗДЕСЬ
+                      onPressed: (_engineReady && !_isBotThinking && _boardController.game.turn.toString() == "Color.BLACK") 
                           ? _triggerBot 
                           : null,
                       child: const Text('Ход Бота'),
