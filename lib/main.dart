@@ -71,7 +71,6 @@ class _ChessScreenState extends State<ChessScreen> {
   void _triggerBot() {
     if (!_engineReady || _engine == null || _isBotThinking) return;
     
-    // ИСПРАВЛЕНА ОШИБКА С ЦВЕТОМ
     if (_boardController.game.turn.toString() == "Color.WHITE") return;
 
     setState(() {
@@ -107,6 +106,27 @@ class _ChessScreenState extends State<ChessScreen> {
     }
   }
 
+  // НОВАЯ ФУНКЦИЯ: Отмена последнего хода
+  void _undoMove() {
+    if (_boardController.game.history.isNotEmpty) {
+      setState(() {
+        _boardController.game.undo();
+        _boardController.loadFen(_boardController.game.fen);
+        _bestMove = "Ход отменен.";
+      });
+    }
+  }
+
+  // НОВАЯ ФУНКЦИЯ: Сброс доски в начальную позицию
+  void _resetBoard() {
+    setState(() {
+      _boardController.game.reset();
+      _boardController.loadFen(_boardController.game.fen);
+      _bestMove = "Доска сброшена.";
+      _isBotThinking = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -124,18 +144,28 @@ class _ChessScreenState extends State<ChessScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(8.0),
             child: Column(
               children: [
+                // ВЕРХНИЙ РЯД: Кнопки управления
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
+                    IconButton(
+                      icon: const Icon(Icons.undo, color: Colors.white),
+                      onPressed: _undoMove,
+                      tooltip: 'Отменить ход',
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.refresh, color: Colors.white),
+                      onPressed: _resetBoard,
+                      tooltip: 'Начать заново',
+                    ),
                     ElevatedButton(
                       onPressed: _engineReady ? _askStockfish : null,
                       child: const Text('Подсказка'),
                     ),
                     ElevatedButton(
-                      // ИСПРАВЛЕНА ОШИБКА С ЦВЕТОМ ЗДЕСЬ
                       onPressed: (_engineReady && !_isBotThinking && _boardController.game.turn.toString() == "Color.BLACK") 
                           ? _triggerBot 
                           : null,
@@ -144,6 +174,7 @@ class _ChessScreenState extends State<ChessScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
+                // НИЖНИЙ РЯД: Выбор уровня и статус
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -168,7 +199,7 @@ class _ChessScreenState extends State<ChessScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Text(
                   _bestMove,
                   style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
