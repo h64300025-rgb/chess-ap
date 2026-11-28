@@ -7,10 +7,20 @@ void main() => runApp(const MyApp());
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(home: ChessScreen());
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Chess Analyzer',
+      theme: ThemeData.dark().copyWith(
+        scaffoldBackgroundColor: const Color(0xFF1E1E1E),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF2C2C2C)),
+      ),
+      home: const ChessScreen(),
+    );
+  }
 }
 
 class ChessScreen extends StatefulWidget {
+  const ChessScreen({super.key});
   @override
   State<ChessScreen> createState() => _ChessScreenState();
 }
@@ -30,18 +40,15 @@ class _ChessScreenState extends State<ChessScreen> {
   Future<void> _initEngine() async {
     try {
       _engine = await Stockfish.create();
-      
       _engine!.stdout.listen((line) {
         if (line.startsWith("bestmove")) {
           setState(() => _bestMove = line);
         }
       });
-      
       _engine!.stdin = 'isready';
-      
       setState(() {
         _engineReady = true;
-        _bestMove = "Движок готов. Сделай ход.";
+        _bestMove = "Движок готов.";
       });
     } catch (e) {
       setState(() => _bestMove = "Ошибка движка: $e");
@@ -49,46 +56,75 @@ class _ChessScreenState extends State<ChessScreen> {
   }
 
   void _askStockfish() {
-    if (!_engineReady || _engine == null) {
-      setState(() => _bestMove = "Движок ещё не готов");
-      return;
-    }
-    
+    if (!_engineReady || _engine == null) return;
     final fen = _boardController.getFen();
-    
     _engine!.stdin = 'position fen $fen';
     _engine!.stdin = 'go depth 15';
-    
     setState(() => _bestMove = "Анализ...");
+  }
+
+  void _undoMove() {
+    // Отмена последнего хода
+    if (_boardController.game.history.isNotEmpty) {
+       setState(() {
+         _boardController.game.undo();
+         // Обновляем состояние доски
+         _boardController.board = _boardController.game.board;
+       });
+    }
+  }
+
+  void _resetBoard() {
+    // Сброс доски в начальную позицию
+    setState(() {
+      _boardController.game.reset();
+      _boardController.board = _boardController.game.board;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Шахматы + Stockfish 19')),
+      appBar: AppBar(title: const Text('Stockfish 19 Аналитик')),
       body: Column(
         children: [
           Expanded(
             child: ChessBoard(
               controller: _boardController,
               boardColor: BoardColor.brown,
-              onMove: () {
-                setState(() {});
-              },
+              onMove: () => setState(() {}),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
+          // Панель управления
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+            color: const Color(0xFF2C2C2C),
             child: Column(
               children: [
-                ElevatedButton(
-                  onPressed: _engineReady ? _askStockfish : null,
-                  child: Text(_engineReady ? 'Ход Stockfish' : 'Загрузка...'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.undo, color: Colors.white),
+                      onPressed: _undoMove,
+                      tooltip: 'Отменить ход',
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.refresh, color: Colors.white),
+                      onPressed: _resetBoard,
+                      tooltip: 'Начать заново',
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _engineReady ? _askStockfish : null,
+                      icon: const Icon(Icons.computer),
+                      label: const Text('Ход Stockfish'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 Text(
                   _bestMove,
-                  style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+                  style: const TextStyle(fontSize: 14, fontFamily: 'monospace', color: Colors.greenAccent),
                   textAlign: TextAlign.center,
                 ),
               ],
