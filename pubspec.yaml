@@ -10,8 +10,8 @@ dependencies:
   flutter:
     sdk: flutter
   multistockfish: ^0.7.0
-  flutter_chess_board: ^1.0.1
-  chess: ^0.7.0
+  chess_board: ^1.0.0
+  chess: ^0.8.1
 
 flutter:
   uses-material-design: true
