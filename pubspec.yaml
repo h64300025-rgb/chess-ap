@@ -12,6 +12,7 @@ dependencies:
   multistockfish: ^0.7.0
   flutter_chess_board: ^1.0.1
   chess: ^0.7.0
+  flutter_tts: ^4.0.2
 
 flutter:
   uses-material-design: true
