@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:multistockfish/multistockfish.dart';
 import 'package:flutter_chess_board/flutter_chess_board.dart';
 import 'dart:math' as math;
-import 'dart:ui' as ui; // Импортируем ui для явного указания цвета
+import 'dart:ui' as ui;
 
 void main() => runApp(const MyApp());
 
@@ -35,11 +35,9 @@ class _ChessScreenState extends State<ChessScreen> {
   bool _isBotThinking = false;
   int _currentDepth = 10; 
 
-  // Переменные для стрелок
   String? _engineArrowFrom;
   String? _engineArrowTo;
   
-  // Переменные для рисования пальцем
   bool _isDrawingMode = false;
   String? _userArrowFrom;
   String? _userArrowTo;
@@ -122,7 +120,6 @@ class _ChessScreenState extends State<ChessScreen> {
     }
   }
 
-  // Логика рисования пальцем
   void _handlePanStart(DragStartDetails details) {
     if (!_isDrawingMode) return;
     final RenderBox box = context.findRenderObject() as RenderBox;
@@ -171,51 +168,56 @@ class _ChessScreenState extends State<ChessScreen> {
                 SnackBar(content: Text(_isDrawingMode ? 'Режим рисования ВКЛ' : 'Режим игры ВКЛ')),
               );
             },
-            tooltip: 'Режим рисования',
           ),
         ],
       ),
       body: Column(
         children: [
+          // ИСПОЛЬЗУЕМ ASPECT RATIO, ЧТОБЫ ДОСКА БЫЛА КВАДРАТНОЙ
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return GestureDetector(
-                  onPanStart: _handlePanStart,
-                  onPanUpdate: _handlePanUpdate,
-                  child: Stack(
-                    children: [
-                      AbsorbPointer(
-                        absorbing: _isDrawingMode,
-                        child: ChessBoard(
-                          controller: _boardController,
-                          boardColor: BoardColor.brown,
-                          onMove: () {
-                            setState(() {
-                              _engineArrowFrom = null;
-                              _engineArrowTo = null;
-                              _userArrowFrom = null;
-                              _userArrowTo = null;
-                            }); 
-                            _triggerBot();
-                          },
-                        ),
-                      ),
-                      IgnorePointer(
-                        child: CustomPaint(
-                          size: Size.infinite,
-                          painter: ArrowPainter(
-                            engineFrom: _engineArrowFrom,
-                            engineTo: _engineArrowTo,
-                            userFrom: _userArrowFrom,
-                            userTo: _userArrowTo,
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: 1, // Квадратная доска
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return GestureDetector(
+                      onPanStart: _handlePanStart,
+                      onPanUpdate: _handlePanUpdate,
+                      child: Stack(
+                        children: [
+                          AbsorbPointer(
+                            absorbing: _isDrawingMode,
+                            child: ChessBoard(
+                              controller: _boardController,
+                              boardColor: BoardColor.brown,
+                              onMove: () {
+                                setState(() {
+                                  _engineArrowFrom = null;
+                                  _engineArrowTo = null;
+                                  _userArrowFrom = null;
+                                  _userArrowTo = null;
+                                }); 
+                                _triggerBot();
+                              },
+                            ),
                           ),
-                        ),
+                          IgnorePointer(
+                            child: CustomPaint(
+                              size: Size(constraints.maxWidth, constraints.maxHeight),
+                              painter: ArrowPainter(
+                                engineFrom: _engineArrowFrom,
+                                engineTo: _engineArrowTo,
+                                userFrom: _userArrowFrom,
+                                userTo: _userArrowTo,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                );
-              }
+                    );
+                  }
+                ),
+              ),
             ),
           ),
           Padding(
@@ -237,7 +239,6 @@ class _ChessScreenState extends State<ChessScreen> {
                           });
                         }
                       },
-                      tooltip: 'Отменить ход',
                     ),
                     IconButton(
                       icon: const Icon(Icons.refresh, color: Colors.white),
@@ -253,7 +254,6 @@ class _ChessScreenState extends State<ChessScreen> {
                           _userArrowTo = null;
                         });
                       },
-                      tooltip: 'Начать заново',
                     ),
                     ElevatedButton(
                       onPressed: _engineReady ? _askStockfish : null,
@@ -267,7 +267,6 @@ class _ChessScreenState extends State<ChessScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -312,7 +311,6 @@ class _ChessScreenState extends State<ChessScreen> {
   }
 }
 
-// Класс для отрисовки стрелок
 class ArrowPainter extends CustomPainter {
   final String? engineFrom;
   final String? engineTo;
@@ -329,14 +327,14 @@ class ArrowPainter extends CustomPainter {
       if (square.isEmpty) return Offset.zero;
       int file = square.codeUnitAt(0) - 97; 
       int rank = 8 - int.parse(square[1]);   
+      // Центр клетки
       return Offset((file + 0.5) * squareSize, (rank + 0.5) * squareSize);
     }
 
-    // Явно используем ui.Color, чтобы компилятор не путался
     void drawArrow(Offset start, Offset end, ui.Color color) {
       final paintLine = Paint()
         ..color = color 
-        ..strokeWidth = squareSize * 0.2
+        ..strokeWidth = squareSize * 0.15 // Чуть тоньше
         ..strokeCap = StrokeCap.round;
 
       final paintHead = Paint()
@@ -346,7 +344,7 @@ class ArrowPainter extends CustomPainter {
       canvas.drawLine(start, end, paintLine);
 
       final angle = math.atan2(end.dy - start.dy, end.dx - start.dx);
-      final headSize = squareSize * 0.35;
+      final headSize = squareSize * 0.3; // Размер наконечника
       
       final path = Path();
       path.moveTo(end.dx, end.dy);
@@ -357,12 +355,10 @@ class ArrowPainter extends CustomPainter {
       canvas.drawPath(path, paintHead);
     }
 
-    // Рисуем стрелку движка (зеленая)
     if (engineFrom != null && engineTo != null) {
       drawArrow(getCoords(engineFrom!), getCoords(engineTo!), Colors.green.withOpacity(0.6));
     }
 
-    // Рисуем стрелку пользователя (оранжевая)
     if (userFrom != null && userTo != null && userTo!.isNotEmpty) {
       drawArrow(getCoords(userFrom!), getCoords(userTo!), Colors.orange.withOpacity(0.8));
     }
