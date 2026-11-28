@@ -12,8 +12,10 @@ class MyApp extends StatelessWidget {
       title: 'Chess Analyzer',
       theme: ThemeData(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF1E1E1E),
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF2C2C2C)),
+        // УБРАЛИ CONST ЗДЕСЬ
+        scaffoldBackgroundColor: Color(0xFF1E1E1E), 
+        // УБРАЛИ CONST ЗДЕСЬ
+        appBarTheme: AppBarTheme(backgroundColor: Color(0xFF2C2C2C)), 
       ),
       home: const ChessScreen(),
     );
@@ -95,7 +97,8 @@ class _ChessScreenState extends State<ChessScreen> {
           ),
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-            color: const Color(0xFF2C2C2C),
+            // УБРАЛИ CONST ЗДЕСЬ
+            color: Color(0xFF2C2C2C), 
             child: Column(
               children: [
                 Row(
