@@ -10,7 +10,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Chess Analyzer',
-      theme: ThemeData.dark().copyWith(
+      theme: ThemeData(
+        brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF1E1E1E),
         appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF2C2C2C)),
       ),
@@ -64,21 +65,19 @@ class _ChessScreenState extends State<ChessScreen> {
   }
 
   void _undoMove() {
-    // Отмена последнего хода
     if (_boardController.game.history.isNotEmpty) {
-       setState(() {
-         _boardController.game.undo();
-         // Обновляем состояние доски
-         _boardController.board = _boardController.game.board;
-       });
+      setState(() {
+        _boardController.game.undo();
+        // Загружаем FEN обратно в контроллер, чтобы доска обновилась
+        _boardController.loadFen(_boardController.game.fen);
+      });
     }
   }
 
   void _resetBoard() {
-    // Сброс доски в начальную позицию
     setState(() {
       _boardController.game.reset();
-      _boardController.board = _boardController.game.board;
+      _boardController.loadFen(_boardController.game.fen);
     });
   }
 
@@ -95,7 +94,6 @@ class _ChessScreenState extends State<ChessScreen> {
               onMove: () => setState(() {}),
             ),
           ),
-          // Панель управления
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
             color: const Color(0xFF2C2C2C),
@@ -124,7 +122,11 @@ class _ChessScreenState extends State<ChessScreen> {
                 const SizedBox(height: 8),
                 Text(
                   _bestMove,
-                  style: const TextStyle(fontSize: 14, fontFamily: 'monospace', color: Colors.greenAccent),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontFamily: 'monospace',
+                    color: Colors.greenAccent,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
