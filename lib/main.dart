@@ -92,7 +92,6 @@ class _ChessScreenState extends State<ChessScreen> {
   final FlutterTts _flutterTts = FlutterTts();
   bool _isVoiceEnabled = true;
   
-  // ИСПОЛЬЗУЕМ ui.Color ЧТОБЫ ИЗБЕЖАТЬ КОНФЛИКТА
   double _lastEvaluation = 0.0;
   String _moveQuality = "";
   ui.Color _qualityColor = Colors.white;
@@ -186,6 +185,9 @@ class _ChessScreenState extends State<ChessScreen> {
       _qualityIcon = icon;
     });
     if (_isVoiceEnabled) _flutterTts.speak(quality);
+    
+    // Проверяем, не закончилась ли игра
+    _checkGameStatus();
   }
 
   void _triggerBot() {
@@ -227,6 +229,53 @@ class _ChessScreenState extends State<ChessScreen> {
         }
         _isBotThinking = false;
       });
+      
+      // Проверяем статус игры после хода бота
+      _checkGameStatus();
+    }
+  }
+
+  // НОВАЯ ФУНКЦИЯ: Проверка на Мат, Пат, Ничью
+  void _checkGameStatus() {
+    var game = _boardController.game;
+    String status = "";
+    String title = "";
+
+    if (game.in_checkmate) {
+      title = "МАТ!";
+      status = game.turn.toString() == "Color.WHITE" ? "Вы проиграли." : "Вы победили!";
+    } else if (game.in_stalemate) {
+      title = "ПАТ (Ничья)";
+      status = "Ничья из-за отсутствия ходов.";
+    } else if (game.in_draw) {
+      title = "НИЧЬЯ";
+      status = "Недостаточно материала или 50 ходов.";
+    } else if (game.in_check) {
+      if (_isVoiceEnabled) _flutterTts.speak("Шах");
+      return;
+    }
+
+    if (title.isNotEmpty) {
+      if (_isVoiceEnabled) _flutterTts.speak(title);
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: Text(title, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+            content: Text(status, style: const TextStyle(fontSize: 18)),
+            actions: [
+              TextButton(
+                child: const Text("В меню"),
+                onPressed: () {
+                  Navigator.of(context).pop(); // Закрываем диалог
+                  Navigator.of(context).pop(); // Выходим в меню
+                },
+              ),
+            ],
+          );
+        },
+      );
     }
   }
 
