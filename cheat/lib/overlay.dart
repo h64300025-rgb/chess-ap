@@ -31,7 +31,6 @@ class _OverlayScreenState extends State<OverlayScreen> {
 
     FlutterOverlayWindow.overlayListener.listen((event) {
       if (event is String && event.contains('/')) {
-        // Определяем цвет по активной стороне в FEN (после первого пробела идет 'w' или 'b')
         final parts = event.split(' ');
         if (parts.length > 1) {
           isBlack = parts[1] == 'b';
@@ -41,9 +40,8 @@ class _OverlayScreenState extends State<OverlayScreen> {
     });
   }
 
-  Future<void> _initStockfish() async {
-    await _stockfish.start();
-    _stockfish.stream.listen((line) {
+  void _initStockfish() {
+    _stockfish.stdout.listen((line) {
       if (line.startsWith('bestmove')) {
         final parts = line.split(' ');
         if (parts.length > 1 && parts[1].length >= 4) {
@@ -53,12 +51,13 @@ class _OverlayScreenState extends State<OverlayScreen> {
         }
       }
     });
+    _stockfish.stdin = 'uci';
   }
 
   void _analyzeFen(String fen) {
-    _stockfish.sendCommand('stop');
-    _stockfish.sendCommand('position fen $fen');
-    _stockfish.sendCommand('go depth 15');
+    _stockfish.stdin = 'stop';
+    _stockfish.stdin = 'position fen $fen';
+    _stockfish.stdin = 'go depth 15';
   }
 
   @override
@@ -90,7 +89,6 @@ class ArrowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Подстройте эти коэффициенты под расположение доски на вашем экране
     final double boardTop = size.height * 0.25;
     final double boardLeft = size.width * 0.04;
     final double boardWidth = size.width * 0.92;
@@ -122,7 +120,6 @@ class ArrowPainter extends CustomPainter {
 
     canvas.drawLine(from, to, paint);
 
-    // Рисуем наконечник стрелки
     final angle = math.atan2(to.dy - from.dy, to.dx - from.dx);
     const arrowLength = 24.0;
     const arrowAngle = 0.5;
