@@ -18,7 +18,7 @@ class MyApp extends StatelessWidget {
         brightness: Brightness.dark,
         primarySwatch: Colors.blueGrey,
       ),
-      home: const MainMenuScreen(), // Начинаем с меню!
+      home: const MainMenuScreen(),
     );
   }
 }
@@ -92,13 +92,12 @@ class _ChessScreenState extends State<ChessScreen> {
   final FlutterTts _flutterTts = FlutterTts();
   bool _isVoiceEnabled = true;
   
-  // Переменные для оценки
+  // ИСПОЛЬЗУЕМ ui.Color ЧТОБЫ ИЗБЕЖАТЬ КОНФЛИКТА
   double _lastEvaluation = 0.0;
   String _moveQuality = "";
-  Color _qualityColor = Colors.white;
+  ui.Color _qualityColor = Colors.white;
   IconData _qualityIcon = Icons.info;
 
-  // Счетчики ходов
   int _countBest = 0;
   int _countBrilliant = 0;
   int _countBlunder = 0;
@@ -157,7 +156,7 @@ class _ChessScreenState extends State<ChessScreen> {
     double diff = _lastEvaluation - previousEval;
     
     String quality = "Хорошо";
-    Color color = Colors.green;
+    ui.Color color = Colors.green;
     IconData icon = Icons.thumb_up;
 
     if (diff < -2.0) {
@@ -268,7 +267,7 @@ class _ChessScreenState extends State<ChessScreen> {
         title: const Text('Stockfish 19'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context), // Возврат в меню
+          onPressed: () => Navigator.pop(context),
         ),
         actions: [
           IconButton(
@@ -294,7 +293,6 @@ class _ChessScreenState extends State<ChessScreen> {
       ),
       body: Column(
         children: [
-          // ПАНЕЛЬ СТАТИСТИКИ
           Container(
             padding: const EdgeInsets.all(8),
             color: Colors.black26,
@@ -361,7 +359,6 @@ class _ChessScreenState extends State<ChessScreen> {
             padding: const EdgeInsets.all(8.0),
             child: Column(
               children: [
-                // ВЫВОД ОЦЕНКИ ХОДА С ИКОНКОЙ
                 if (_moveQuality.isNotEmpty)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -464,7 +461,7 @@ class _ChessScreenState extends State<ChessScreen> {
     );
   }
 
-  Widget _buildStatItem(IconData icon, Color color, String count) {
+  Widget _buildStatItem(IconData icon, ui.Color color, String count) {
     return Row(
       children: [
         Icon(icon, color: color, size: 20),
