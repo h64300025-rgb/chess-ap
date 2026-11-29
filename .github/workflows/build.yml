@@ -18,21 +18,10 @@ jobs:
         run: |
           cd cheat
           flutter create . --platforms android
-          python3 -c '
-          p = "android/app/src/main/AndroidManifest.xml"
-          s = open(p).read()
-          perms = """    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-          """
-          svc = """        <service android:name="flutter.overlay.window.flutter_overlay_window.OverlayService" android:exported="false" android:foregroundServiceType="specialUse">
-                      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="chess_overlay" />
-                  </service>
-              </application>"""
-          s = s.replace("<application", perms + "    <application", 1).replace("</application>", svc, 1)
-          open(p, "w").write(s)
-          '
+          sed -i 's|<application|<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/><application|' android/app/src/main/AndroidManifest.xml
+          sed -i 's|</application>|<service android:name="flutter.overlay.window.flutter_overlay_window.OverlayService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="chess_overlay"/></service></application>|' android/app/src/main/AndroidManifest.xml
           flutter pub get
+          sed -i 's/jcenter()/mavenCentral()/g' /home/runner/.pub-cache/hosted/pub.dev/stockfish_flutter_plus-*/android/build.gradle
           flutter build apk --release
 
       - uses: actions/upload-artifact@v4
