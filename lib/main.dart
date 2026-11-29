@@ -16,12 +16,58 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: false, 
         brightness: Brightness.dark,
+        primarySwatch: Colors.blueGrey,
       ),
-      home: const ChessScreen(),
+      home: const MainMenuScreen(), // Начинаем с меню!
     );
   }
 }
 
+// ==========================================
+// ЭКРАН 1: ГЛАВНОЕ МЕНЮ
+// ==========================================
+class MainMenuScreen extends StatelessWidget {
+  const MainMenuScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.computer, size: 100, color: Colors.greenAccent),
+            const SizedBox(height: 20),
+            const Text(
+              'Stockfish 19\nАнализатор',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 50),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 20),
+                textStyle: const TextStyle(fontSize: 20),
+              ),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Начать игру'),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const ChessScreen()),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ==========================================
+// ЭКРАН 2: ИГРА
+// ==========================================
 class ChessScreen extends StatefulWidget {
   const ChessScreen({super.key});
   @override
@@ -46,10 +92,16 @@ class _ChessScreenState extends State<ChessScreen> {
   final FlutterTts _flutterTts = FlutterTts();
   bool _isVoiceEnabled = true;
   
-  // НОВЫЕ ПЕРЕМЕННЫЕ ДЛЯ ОЦЕНКИ
+  // Переменные для оценки
   double _lastEvaluation = 0.0;
   String _moveQuality = "";
-  bool _isEvaluatingUserMove = false;
+  Color _qualityColor = Colors.white;
+  IconData _qualityIcon = Icons.info;
+
+  // Счетчики ходов
+  int _countBest = 0;
+  int _countBrilliant = 0;
+  int _countBlunder = 0;
 
   @override
   void initState() {
@@ -61,39 +113,26 @@ class _ChessScreenState extends State<ChessScreen> {
   Future<void> _initTts() async {
     await _flutterTts.setLanguage("ru-RU");
     await _flutterTts.setSpeechRate(0.5);
-    await _flutterTts.setVolume(1.0);
-    await _flutterTts.setPitch(1.0);
   }
 
   Future<void> _initEngine() async {
     try {
       _engine = await Stockfish.create();
       _engine!.stdout.listen((line) {
-        // Обработка оценки от движка
         if (line.startsWith("info") && line.contains("score cp")) {
           final parts = line.split(' ');
           final scoreIndex = parts.indexOf("cp");
           if (scoreIndex != -1 && scoreIndex + 1 < parts.length) {
             double score = double.parse(parts[scoreIndex + 1]) / 100.0;
-            // Если ход черных, оценка инвертируется
-            if (_boardController.game.turn.toString() == "Color.BLACK") {
-              score = -score;
-            }
-            
-            if (_isEvaluatingUserMove) {
-              _lastEvaluation = score;
-              _isEvaluatingUserMove = false;
-            }
+            if (_boardController.game.turn.toString() == "Color.BLACK") score = -score;
+            _lastEvaluation = score;
           }
         }
 
-        // Обработка лучшего хода
         if (line.startsWith("bestmove")) {
           setState(() => _bestMove = line);
           if (_isBotThinking) {
             _makeBotMove(line);
-          } else {
-             // Если движок выдал ход, значит анализ для подсказки закончен
           }
         }
       });
@@ -101,57 +140,53 @@ class _ChessScreenState extends State<ChessScreen> {
       setState(() {
         _engineReady = true;
         _bestMove = "Движок готов. Твой ход (белые).";
-        _speak("Движок готов. Твой ход.");
+        if (_isVoiceEnabled) _flutterTts.speak("Движок готов. Твой ход.");
       });
     } catch (e) {
       setState(() => _bestMove = "Ошибка движка: $e");
     }
   }
 
-  void _speak(String text) {
-    if (_isVoiceEnabled) {
-      _flutterTts.speak(text);
-    }
-  }
-
-  void _askStockfish() {
-    if (!_engineReady || _engine == null) return;
-    final fen = _boardController.getFen();
-    _engine!.stdin = 'position fen $fen';
-    _engine!.stdin = 'go depth $_currentDepth';
-    setState(() {
-      _bestMove = "Анализ...";
-      _engineArrowFrom = null;
-      _engineArrowTo = null;
-    });
-  }
-
-  // НОВАЯ ФУНКЦИЯ: Оценка хода игрока
   Future<void> _evaluateUserMove(double previousEval) async {
-    await Future.delayed(const Duration(milliseconds: 500)); // Ждем, пока доска обновится
+    await Future.delayed(const Duration(milliseconds: 500)); 
     final fen = _boardController.getFen();
-    _isEvaluatingUserMove = true;
     _engine!.stdin = 'position fen $fen';
-    _engine!.stdin = 'go depth 10'; // Глубина для быстрой оценки
-    
-    // Ждем немного, чтобы движок выдал оценку
+    _engine!.stdin = 'go depth 10'; 
     await Future.delayed(const Duration(seconds: 1)); 
     
     double diff = _lastEvaluation - previousEval;
     
-    String quality = "Отлично";
+    String quality = "Хорошо";
+    Color color = Colors.green;
+    IconData icon = Icons.thumb_up;
+
     if (diff < -2.0) {
       quality = "Зевок";
+      color = Colors.red;
+      icon = Icons.close;
+      _countBlunder++;
     } else if (diff < -0.5) {
       quality = "Ошибка";
+      color = Colors.orange;
+      icon = Icons.question_mark;
     } else if (diff > 0.5) {
       quality = "Блестящий ход";
+      color = Colors.cyanAccent;
+      icon = Icons.star;
+      _countBrilliant++;
+    } else if (diff > 0.1) {
+      quality = "Лучший";
+      color = Colors.lightGreen;
+      icon = Icons.check_circle;
+      _countBest++;
     }
 
     setState(() {
       _moveQuality = quality;
+      _qualityColor = color;
+      _qualityIcon = icon;
     });
-    _speak(quality);
+    if (_isVoiceEnabled) _flutterTts.speak(quality);
   }
 
   void _triggerBot() {
@@ -161,10 +196,9 @@ class _ChessScreenState extends State<ChessScreen> {
     setState(() {
       _isBotThinking = true;
       _bestMove = "Бот думает...";
-      _moveQuality = "";
     });
     
-    _speak("Бот думает");
+    if (_isVoiceEnabled) _flutterTts.speak("Бот думает");
 
     Future.delayed(const Duration(seconds: 1), () {
       if (!mounted) return;
@@ -188,7 +222,7 @@ class _ChessScreenState extends State<ChessScreen> {
           _boardController.game.move({'from': from, 'to': to});
           _boardController.loadFen(_boardController.game.fen);
           _bestMove = "Бот сыграл: $moveStr. Твой ход.";
-          _speak("Бот сыграл $from $to. Твой ход.");
+          if (_isVoiceEnabled) _flutterTts.speak("Бот сыграл $from $to");
         } catch (e) {
           _bestMove = "Ошибка хода: $e";
         }
@@ -231,7 +265,11 @@ class _ChessScreenState extends State<ChessScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Stockfish 19 Бот'),
+        title: const Text('Stockfish 19'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context), // Возврат в меню
+        ),
         actions: [
           IconButton(
             icon: Icon(_isVoiceEnabled ? Icons.volume_up : Icons.volume_off),
@@ -256,6 +294,19 @@ class _ChessScreenState extends State<ChessScreen> {
       ),
       body: Column(
         children: [
+          // ПАНЕЛЬ СТАТИСТИКИ
+          Container(
+            padding: const EdgeInsets.all(8),
+            color: Colors.black26,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildStatItem(Icons.check_circle, Colors.lightGreen, "$_countBest"),
+                _buildStatItem(Icons.star, Colors.cyanAccent, "$_countBrilliant"),
+                _buildStatItem(Icons.close, Colors.red, "$_countBlunder"),
+              ],
+            ),
+          ),
           Expanded(
             child: Center(
               child: AspectRatio(
@@ -273,18 +324,15 @@ class _ChessScreenState extends State<ChessScreen> {
                               controller: _boardController,
                               boardColor: BoardColor.brown,
                               onMove: () {
-                                // Запоминаем оценку до твоего хода
                                 double prevEval = _lastEvaluation;
-                                
                                 setState(() {
                                   _engineArrowFrom = null;
                                   _engineArrowTo = null;
                                   _userArrowFrom = null;
                                   _userArrowTo = null;
-                                  _bestMove = "Анализ твоего хода...";
+                                  _bestMove = "Анализ...";
+                                  _moveQuality = "";
                                 }); 
-                                
-                                // Запускаем оценку и бота
                                 _evaluateUserMove(prevEval);
                                 _triggerBot();
                               },
@@ -313,15 +361,23 @@ class _ChessScreenState extends State<ChessScreen> {
             padding: const EdgeInsets.all(8.0),
             child: Column(
               children: [
-                Text(
-                  _moveQuality, // Отображаем оценку хода
-                  style: TextStyle(
-                    fontSize: 16, 
-                    fontWeight: FontWeight.bold,
-                    color: _moveQuality == "Зевок" ? Colors.red : 
-                           _moveQuality == "Блестящий ход" ? Colors.cyan : Colors.green
+                // ВЫВОД ОЦЕНКИ ХОДА С ИКОНКОЙ
+                if (_moveQuality.isNotEmpty)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(_qualityIcon, color: _qualityColor, size: 28),
+                      const SizedBox(width: 8),
+                      Text(
+                        _moveQuality,
+                        style: TextStyle(
+                          fontSize: 18, 
+                          fontWeight: FontWeight.bold,
+                          color: _qualityColor
+                        ),
+                      ),
+                    ],
                   ),
-                ),
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -335,6 +391,7 @@ class _ChessScreenState extends State<ChessScreen> {
                             _boardController.loadFen(_boardController.game.fen);
                             _engineArrowFrom = null;
                             _engineArrowTo = null;
+                            _moveQuality = "";
                           });
                         }
                       },
@@ -351,6 +408,10 @@ class _ChessScreenState extends State<ChessScreen> {
                           _engineArrowTo = null;
                           _userArrowFrom = null;
                           _userArrowTo = null;
+                          _moveQuality = "";
+                          _countBest = 0;
+                          _countBrilliant = 0;
+                          _countBlunder = 0;
                         });
                       },
                     ),
@@ -403,6 +464,28 @@ class _ChessScreenState extends State<ChessScreen> {
     );
   }
 
+  Widget _buildStatItem(IconData icon, Color color, String count) {
+    return Row(
+      children: [
+        Icon(icon, color: color, size: 20),
+        const SizedBox(width: 4),
+        Text(count, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+
+  void _askStockfish() {
+    if (!_engineReady || _engine == null) return;
+    final fen = _boardController.getFen();
+    _engine!.stdin = 'position fen $fen';
+    _engine!.stdin = 'go depth $_currentDepth';
+    setState(() {
+      _bestMove = "Анализ...";
+      _engineArrowFrom = null;
+      _engineArrowTo = null;
+    });
+  }
+
   @override
   void dispose() {
     _engine?.dispose();
@@ -411,6 +494,7 @@ class _ChessScreenState extends State<ChessScreen> {
   }
 }
 
+// Класс для отрисовки стрелок
 class ArrowPainter extends CustomPainter {
   final String? engineFrom;
   final String? engineTo;
