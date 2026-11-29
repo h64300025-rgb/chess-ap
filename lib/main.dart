@@ -89,7 +89,6 @@ class _ChessScreenState extends State<ChessScreen> {
   String? _userArrowFrom;
   String? _userArrowTo;
 
-  // Переменные для точек возможных ходов
   List<String> _possibleMoves = [];
   String? _selectedSquare;
 
@@ -149,48 +148,6 @@ class _ChessScreenState extends State<ChessScreen> {
     }
   }
 
-  // --- ЛОГИКА ВОЗМОЖНЫХ ХОДОВ ---
-  void _handleTapUp(TapUpDetails details) {
-    if (_isDrawingMode || !_engineReady) return;
-    
-    final RenderBox box = context.findRenderObject() as RenderBox;
-    final localPos = box.globalToLocal(details.globalPosition);
-    final square = _getSquareFromPos(localPos, box.size.width);
-    
-    if (square.isEmpty) return;
-
-    final game = _boardController.game;
-    final piece = game.get(square);
-
-    // Если нажали на свою фигуру
-    if (piece != null && piece.color == game.turn) {
-      setState(() {
-        _selectedSquare = square;
-        _possibleMoves = _getMovesForSquare(square);
-      });
-    } else {
-      // Если нажали в пустоту или на чужую фигуру, сбрасываем
-      setState(() {
-        _selectedSquare = null;
-        _possibleMoves = [];
-      });
-    }
-  }
-
-  List<String> _getMovesForSquare(String square) {
-    // Используем шахматную логику для получения ходов
-    var game = _boardController.game;
-    var moves = <String>[];
-    for (var move in game.generateLegalMoves()) {
-      // Проверяем, начинается ли ход с нашей клетки (например, 'e2e4')
-      if (move.fromAlgebraic == square) {
-        moves.add(move.toAlgebraic);
-      }
-    }
-    return moves;
-  }
-
-  // ... (функция _evaluateUserMove остается прежней)
   Future<void> _evaluateUserMove(double previousEval) async {
     await Future.delayed(const Duration(milliseconds: 500)); 
     final fen = _boardController.getFen();
@@ -270,7 +227,6 @@ class _ChessScreenState extends State<ChessScreen> {
           _bestMove = "Бот сыграл: $moveStr. Твой ход.";
           if (_isVoiceEnabled) _flutterTts.speak("Бот сыграл $from $to");
           
-          // Сбрасываем точки после хода бота
           _selectedSquare = null;
           _possibleMoves = [];
         } catch (e) {
@@ -324,6 +280,49 @@ class _ChessScreenState extends State<ChessScreen> {
         },
       );
     }
+  }
+
+  void _handleTapUp(TapUpDetails details) {
+    if (_isDrawingMode || !_engineReady) return;
+    
+    final RenderBox box = context.findRenderObject() as RenderBox;
+    final localPos = box.globalToLocal(details.globalPosition);
+    final square = _getSquareFromPos(localPos, box.size.width);
+    
+    if (square.isEmpty) return;
+
+    final game = _boardController.game;
+    final piece = game.get(square);
+
+    if (piece != null && piece.color == game.turn) {
+      setState(() {
+        _selectedSquare = square;
+        _possibleMoves = _getMovesForSquare(square);
+      });
+    } else {
+      setState(() {
+        _selectedSquare = null;
+        _possibleMoves = [];
+      });
+    }
+  }
+
+  // ИСПРАВЛЕННАЯ ФУНКЦИЯ (больше не использует generateLegalMoves)
+  List<String> _getMovesForSquare(String square) {
+    var game = _boardController.game;
+    var moves = <String>[];
+    String files = "abcdefgh";
+    
+    for (int file = 0; file < 8; file++) {
+      for (int rank = 1; rank <= 8; rank++) {
+        String toSquare = "${files[file]}$rank";
+        if (game.move({'from': square, 'to': toSquare})) {
+          moves.add(toSquare);
+          game.undo();
+        }
+      }
+    }
+    return moves;
   }
 
   void _handlePanStart(DragStartDetails details) {
@@ -410,7 +409,6 @@ class _ChessScreenState extends State<ChessScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return GestureDetector(
-                      // Обработка тапа для точек
                       onTapUp: _handleTapUp,
                       onPanStart: _handlePanStart,
                       onPanUpdate: _handlePanUpdate,
@@ -438,7 +436,6 @@ class _ChessScreenState extends State<ChessScreen> {
                               },
                             ),
                           ),
-                          // Слой со стрелками
                           IgnorePointer(
                             child: CustomPaint(
                               size: Size(constraints.maxWidth, constraints.maxHeight),
@@ -450,7 +447,6 @@ class _ChessScreenState extends State<ChessScreen> {
                               ),
                             ),
                           ),
-                          // Слой с точками возможных ходов
                           IgnorePointer(
                             child: CustomPaint(
                               size: Size(constraints.maxWidth, constraints.maxHeight),
