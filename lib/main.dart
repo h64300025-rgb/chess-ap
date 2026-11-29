@@ -89,6 +89,10 @@ class _ChessScreenState extends State<ChessScreen> {
   String? _userArrowFrom;
   String? _userArrowTo;
 
+  // Переменные для точек возможных ходов
+  List<String> _possibleMoves = [];
+  String? _selectedSquare;
+
   final FlutterTts _flutterTts = FlutterTts();
   bool _isVoiceEnabled = true;
   
@@ -145,6 +149,48 @@ class _ChessScreenState extends State<ChessScreen> {
     }
   }
 
+  // --- ЛОГИКА ВОЗМОЖНЫХ ХОДОВ ---
+  void _handleTapUp(TapUpDetails details) {
+    if (_isDrawingMode || !_engineReady) return;
+    
+    final RenderBox box = context.findRenderObject() as RenderBox;
+    final localPos = box.globalToLocal(details.globalPosition);
+    final square = _getSquareFromPos(localPos, box.size.width);
+    
+    if (square.isEmpty) return;
+
+    final game = _boardController.game;
+    final piece = game.get(square);
+
+    // Если нажали на свою фигуру
+    if (piece != null && piece.color == game.turn) {
+      setState(() {
+        _selectedSquare = square;
+        _possibleMoves = _getMovesForSquare(square);
+      });
+    } else {
+      // Если нажали в пустоту или на чужую фигуру, сбрасываем
+      setState(() {
+        _selectedSquare = null;
+        _possibleMoves = [];
+      });
+    }
+  }
+
+  List<String> _getMovesForSquare(String square) {
+    // Используем шахматную логику для получения ходов
+    var game = _boardController.game;
+    var moves = <String>[];
+    for (var move in game.generateLegalMoves()) {
+      // Проверяем, начинается ли ход с нашей клетки (например, 'e2e4')
+      if (move.fromAlgebraic == square) {
+        moves.add(move.toAlgebraic);
+      }
+    }
+    return moves;
+  }
+
+  // ... (функция _evaluateUserMove остается прежней)
   Future<void> _evaluateUserMove(double previousEval) async {
     await Future.delayed(const Duration(milliseconds: 500)); 
     final fen = _boardController.getFen();
@@ -186,7 +232,6 @@ class _ChessScreenState extends State<ChessScreen> {
     });
     if (_isVoiceEnabled) _flutterTts.speak(quality);
     
-    // Проверяем, не закончилась ли игра
     _checkGameStatus();
   }
 
@@ -224,18 +269,20 @@ class _ChessScreenState extends State<ChessScreen> {
           _boardController.loadFen(_boardController.game.fen);
           _bestMove = "Бот сыграл: $moveStr. Твой ход.";
           if (_isVoiceEnabled) _flutterTts.speak("Бот сыграл $from $to");
+          
+          // Сбрасываем точки после хода бота
+          _selectedSquare = null;
+          _possibleMoves = [];
         } catch (e) {
           _bestMove = "Ошибка хода: $e";
         }
         _isBotThinking = false;
       });
       
-      // Проверяем статус игры после хода бота
       _checkGameStatus();
     }
   }
 
-  // НОВАЯ ФУНКЦИЯ: Проверка на Мат, Пат, Ничью
   void _checkGameStatus() {
     var game = _boardController.game;
     String status = "";
@@ -268,8 +315,8 @@ class _ChessScreenState extends State<ChessScreen> {
               TextButton(
                 child: const Text("В меню"),
                 onPressed: () {
-                  Navigator.of(context).pop(); // Закрываем диалог
-                  Navigator.of(context).pop(); // Выходим в меню
+                  Navigator.of(context).pop();
+                  Navigator.of(context).pop();
                 },
               ),
             ],
@@ -335,6 +382,8 @@ class _ChessScreenState extends State<ChessScreen> {
                 _isDrawingMode = !_isDrawingMode;
                 _userArrowFrom = null;
                 _userArrowTo = null;
+                _selectedSquare = null;
+                _possibleMoves = [];
               });
             },
           ),
@@ -361,6 +410,8 @@ class _ChessScreenState extends State<ChessScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return GestureDetector(
+                      // Обработка тапа для точек
+                      onTapUp: _handleTapUp,
                       onPanStart: _handlePanStart,
                       onPanUpdate: _handlePanUpdate,
                       child: Stack(
@@ -379,12 +430,15 @@ class _ChessScreenState extends State<ChessScreen> {
                                   _userArrowTo = null;
                                   _bestMove = "Анализ...";
                                   _moveQuality = "";
+                                  _selectedSquare = null;
+                                  _possibleMoves = [];
                                 }); 
                                 _evaluateUserMove(prevEval);
                                 _triggerBot();
                               },
                             ),
                           ),
+                          // Слой со стрелками
                           IgnorePointer(
                             child: CustomPaint(
                               size: Size(constraints.maxWidth, constraints.maxHeight),
@@ -393,6 +447,16 @@ class _ChessScreenState extends State<ChessScreen> {
                                 engineTo: _engineArrowTo,
                                 userFrom: _userArrowFrom,
                                 userTo: _userArrowTo,
+                              ),
+                            ),
+                          ),
+                          // Слой с точками возможных ходов
+                          IgnorePointer(
+                            child: CustomPaint(
+                              size: Size(constraints.maxWidth, constraints.maxHeight),
+                              painter: MoveDotsPainter(
+                                moves: _possibleMoves,
+                                boardSize: constraints.maxWidth,
                               ),
                             ),
                           ),
@@ -438,6 +502,8 @@ class _ChessScreenState extends State<ChessScreen> {
                             _engineArrowFrom = null;
                             _engineArrowTo = null;
                             _moveQuality = "";
+                            _selectedSquare = null;
+                            _possibleMoves = [];
                           });
                         }
                       },
@@ -458,6 +524,8 @@ class _ChessScreenState extends State<ChessScreen> {
                           _countBest = 0;
                           _countBrilliant = 0;
                           _countBlunder = 0;
+                          _selectedSquare = null;
+                          _possibleMoves = [];
                         });
                       },
                     ),
@@ -540,7 +608,40 @@ class _ChessScreenState extends State<ChessScreen> {
   }
 }
 
-// Класс для отрисовки стрелок
+// --- КЛАССЫ ДЛЯ ОТРИСОВКИ ---
+
+class MoveDotsPainter extends CustomPainter {
+  final List<String> moves;
+  final double boardSize;
+
+  MoveDotsPainter({required this.moves, required this.boardSize});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (moves.isEmpty) return;
+
+    final double squareSize = size.width / 8;
+    final paint = Paint()
+      ..color = Colors.black.withOpacity(0.3)
+      ..style = PaintingStyle.fill;
+
+    for (var move in moves) {
+      int file = move.codeUnitAt(0) - 97;
+      int rank = 8 - int.parse(move[1]);
+      
+      double x = (file + 0.5) * squareSize;
+      double y = (rank + 0.5) * squareSize;
+      
+      canvas.drawCircle(Offset(x, y), squareSize * 0.15, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant MoveDotsPainter oldDelegate) {
+    return oldDelegate.moves != moves;
+  }
+}
+
 class ArrowPainter extends CustomPainter {
   final String? engineFrom;
   final String? engineTo;
