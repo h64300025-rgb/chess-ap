@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:multistockfish/multistockfish.dart';
 import 'package:flutter_chess_board/flutter_chess_board.dart';
-import 'package:flutter_tts/flutter_tts.dart'; // Подключаем озвучку
+import 'package:flutter_tts/flutter_tts.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -43,20 +43,19 @@ class _ChessScreenState extends State<ChessScreen> {
   String? _userArrowFrom;
   String? _userArrowTo;
 
-  // Переменная для озвучки
   final FlutterTts _flutterTts = FlutterTts();
+  bool _isVoiceEnabled = true; // НОВАЯ ПЕРЕМЕННАЯ ДЛЯ ТУМБЛЕРА
 
   @override
   void initState() {
     super.initState();
-    _initTts(); // Инициализируем голос
+    _initTts();
     _initEngine();
   }
 
-  // Настройка голоса (русский язык)
   Future<void> _initTts() async {
     await _flutterTts.setLanguage("ru-RU");
-    await _flutterTts.setSpeechRate(0.5); // Скорость речи
+    await _flutterTts.setSpeechRate(0.5);
     await _flutterTts.setVolume(1.0);
     await _flutterTts.setPitch(1.0);
   }
@@ -76,10 +75,17 @@ class _ChessScreenState extends State<ChessScreen> {
       setState(() {
         _engineReady = true;
         _bestMove = "Движок готов. Твой ход (белые).";
-        _flutterTts.speak("Движок готов. Твой ход.");
+        _speak("Движок готов. Твой ход.");
       });
     } catch (e) {
       setState(() => _bestMove = "Ошибка движка: $e");
+    }
+  }
+
+  // Вспомогательная функция, чтобы не писать проверку тумблера каждый раз
+  void _speak(String text) {
+    if (_isVoiceEnabled) {
+      _flutterTts.speak(text);
     }
   }
 
@@ -104,7 +110,7 @@ class _ChessScreenState extends State<ChessScreen> {
       _bestMove = "Бот думает...";
     });
     
-    _flutterTts.speak("Бот думает"); // Бот говорит, что думает
+    _speak("Бот думает");
 
     Future.delayed(const Duration(seconds: 1), () {
       if (!mounted) return;
@@ -129,8 +135,7 @@ class _ChessScreenState extends State<ChessScreen> {
           _boardController.loadFen(_boardController.game.fen);
           _bestMove = "Бот сыграл: $moveStr. Твой ход.";
           
-          // Бот озвучивает свой ход
-          _flutterTts.speak("Бот сыграл $from $to. Твой ход.");
+          _speak("Бот сыграл $from $to. Твой ход.");
           
         } catch (e) {
           _bestMove = "Ошибка хода: $e";
@@ -176,6 +181,20 @@ class _ChessScreenState extends State<ChessScreen> {
       appBar: AppBar(
         title: const Text('Stockfish 19 Бот'),
         actions: [
+          // ТУМБЛЕР ОЗВУЧКИ
+          IconButton(
+            icon: Icon(_isVoiceEnabled ? Icons.volume_up : Icons.volume_off),
+            onPressed: () {
+              setState(() {
+                _isVoiceEnabled = !_isVoiceEnabled;
+                if (!_isVoiceEnabled) {
+                  _flutterTts.stop(); // Если выключили, сразу прерываем речь
+                }
+              });
+            },
+            tooltip: 'Озвучка',
+          ),
+          // КНОПКА РИСОВАНИЯ
           IconButton(
             icon: Icon(_isDrawingMode ? Icons.edit : Icons.touch_app),
             onPressed: () {
@@ -188,6 +207,7 @@ class _ChessScreenState extends State<ChessScreen> {
                 SnackBar(content: Text(_isDrawingMode ? 'Режим рисования ВКЛ' : 'Режим игры ВКЛ')),
               );
             },
+            tooltip: 'Режим рисования',
           ),
         ],
       ),
@@ -331,6 +351,7 @@ class _ChessScreenState extends State<ChessScreen> {
   }
 }
 
+// Класс для отрисовки стрелок (без изменений)
 class ArrowPainter extends CustomPainter {
   final String? engineFrom;
   final String? engineTo;
